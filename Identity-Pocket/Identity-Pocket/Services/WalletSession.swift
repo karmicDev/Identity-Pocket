@@ -27,6 +27,11 @@ final class WalletSession {
   private(set) var isLoadingDocuments = false
 
   private let logger = Logger(subsystem: "de.karmic.Identity-Pocket", category: "WalletSession")
+  private let makeWallet: @MainActor () throws -> EudiWallet
+
+  init(makeWallet: @escaping @MainActor () throws -> EudiWallet = WalletFactory.makeWallet) {
+    self.makeWallet = makeWallet
+  }
 
   var wallet: EudiWallet? {
     if case .ready(let wallet) = state { return wallet }
@@ -42,7 +47,7 @@ final class WalletSession {
     state = .loading
 
     do {
-      state = .ready(try WalletFactory.makeWallet())
+      state = .ready(try makeWallet())
     } catch {
       logger.error("Wallet setup failed: \(String(describing: error), privacy: .public)")
       state = .failed(message: "The wallet could not be set up.")
