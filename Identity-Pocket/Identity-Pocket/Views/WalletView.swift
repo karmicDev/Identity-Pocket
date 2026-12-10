@@ -26,11 +26,15 @@ struct WalletView: View {
           if walletSession.isLoadingDocuments {
             ProgressView("Loading credentials…")
           } else {
-            ContentUnavailableView(
-              "No credentials yet",
-              systemImage: "wallet.bifold",
-              description: Text("Credentials you receive from an issuer will appear here.")
-            )
+            ContentUnavailableView {
+              Label("No credentials yet", systemImage: "wallet.bifold")
+            } description: {
+              Text("Add a test PID from the EU reference issuer. It uses fictional identity data.")
+            } actions: {
+              Button("Add test PID") { Task { await walletSession.issuePID() } }
+                .buttonStyle(.borderedProminent)
+                .disabled(isIssuing)
+            }
           }
         } else {
           List(walletSession.documents) { document in
@@ -44,8 +48,48 @@ struct WalletView: View {
         }
       }
       .navigationTitle("Your wallet")
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          Button("Add test PID", systemImage: "plus") {
+            Task { await walletSession.issuePID() }
+          }
+          .disabled(isIssuing)
+        }
+      }
+      .overlay {
+        if isIssuing {
+          ProgressView("Requesting PID…")
+            .padding()
+            .background(.regularMaterial, in: .rect(cornerRadius: 12))
+        }
+      }
+      .alert("PID not issued", isPresented: issuanceFailed) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        if case .failed(let message) = walletSession.issuance {
+          Text(message)
+        }
+      }
     }
     .task { await walletSession.loadDocuments() }
+  }
+}
+
+private extension WalletView {
+  var isIssuing: Bool {
+    walletSession.issuance == .inProgress
+  }
+
+  var issuanceFailed: Binding<Bool> {
+    Binding(
+      get: {
+        if case .failed = walletSession.issuance { return true }
+        return false
+      },
+      set: { isPresented in
+        if !isPresented { walletSession.dismissIssuanceError() }
+      }
+    )
   }
 }
 

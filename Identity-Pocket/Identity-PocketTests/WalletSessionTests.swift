@@ -32,3 +32,18 @@ struct WalletSessionTests {
     #expect(calls == 2)
   }
 }
+
+@MainActor
+struct WalletSessionIssuanceTests {
+  private struct SetupFailure: Error {}
+
+  @Test func issuingWithoutWalletChangesNothing() async {
+    let session = WalletSession(makeWallet: { throw SetupFailure() })
+    session.initialize()
+
+    await session.issuePID()
+
+    #expect(session.issuance == .idle)
+    #expect(session.documents.isEmpty)
+  }
+}
